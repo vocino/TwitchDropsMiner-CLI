@@ -204,7 +204,8 @@ export class TimedDrop {
 
   /** Apply a delta to this drop's real minutes only (no campaign-wide propagation). */
   addRealMinutes(delta: number): void {
-    if (delta === 0) return;
+    // Parity with DevilXD 378697a: a zero delta no longer short-circuits —
+    // re-confirmed real progress resets the stalled extra-minutes counter.
     let next = this.realCurrentMinutes + delta;
     if (next < 0) next = 0;
     if (next > this.requiredMinutes) next = this.requiredMinutes;
@@ -214,7 +215,6 @@ export class TimedDrop {
 
   updateMinutes(newMinutes: number): void {
     const delta = newMinutes - this.realCurrentMinutes;
-    if (delta === 0) return;
     this.addRealMinutes(delta);
   }
 
@@ -362,7 +362,6 @@ export class DropsCampaign {
   }
 
   updateRealMinutes(delta: number): void {
-    if (delta === 0) return;
     for (const drop of this.drops) {
       drop.addRealMinutes(delta);
     }
