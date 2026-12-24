@@ -545,10 +545,17 @@ export class Miner {
             campaigns: this.campaigns,
             maxChannels: 60
           });
-          const channelIds = channels
-            .filter((ch) => ch.dropsEnabled)
-            .slice(0, 16)
-            .map((ch) => ch.id);
+          // Sample per game so a big directory (WoW) cannot crowd out the
+          // channels that carry the other games' campaigns.
+          const perGame = new Map<string, number>();
+          const channelIds: string[] = [];
+          for (const ch of channels) {
+            if (!ch.dropsEnabled) continue;
+            const seen = perGame.get(ch.gameName ?? "") ?? 0;
+            if (seen >= 6) continue;
+            perGame.set(ch.gameName ?? "", seen + 1);
+            channelIds.push(ch.id);
+          }
           const available = await fetchAvailableDropsDetails({
             token,
             channelIds,
