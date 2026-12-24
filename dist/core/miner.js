@@ -4,7 +4,7 @@ import { MaintenanceScheduler } from "./maintenance.js";
 import { SessionManager } from "../auth/sessionManager.js";
 import { loadAuthState, saveAuthState } from "../state/authStore.js";
 import { GQL_OPERATIONS } from "../integrations/gqlOperations.js";
-import { gqlRequest } from "../integrations/gqlClient.js";
+import { gqlRequest, hasIntegrityCheckFailure, INTEGRITY_FAILURE_HINT } from "../integrations/gqlClient.js";
 import { canWatchChannel, sortChannelCandidates, shouldSwitchChannel, resolveWatchedChannel } from "../domain/channel.js";
 import { fetchChannelsForWantedGames } from "./channelService.js";
 import { sendChannelWatch } from "../integrations/twitchPlaylist.js";
@@ -452,6 +452,9 @@ export class Miner {
     async fetchInventory(token) {
         const inventoryResponse = await gqlRequest(GQL_OPERATIONS.Inventory, token);
         const campaignsResponse = await gqlRequest(GQL_OPERATIONS.Campaigns, token);
+        if (hasIntegrityCheckFailure(campaignsResponse)) {
+            logger.warn(INTEGRITY_FAILURE_HINT);
+        }
         const cfg = this.config ?? loadConfig();
         // Campaigns we have no inventory progress on arrive without timeBasedDrops, which
         // makes canEarnWithin false and hides them from priority sorting entirely. Backfill

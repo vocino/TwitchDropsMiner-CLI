@@ -1,6 +1,6 @@
 import { Command } from "@commander-js/extra-typings";
 import { loadConfig } from "../../config/store.js";
-import { gqlRequest } from "../../integrations/gqlClient.js";
+import { gqlRequest, hasIntegrityCheckFailure, INTEGRITY_FAILURE_HINT } from "../../integrations/gqlClient.js";
 import { GQL_OPERATIONS } from "../../integrations/gqlOperations.js";
 import { buildInventoryFromGqlResponses } from "../../domain/inventory.js";
 import { loadAuthState } from "../../state/authStore.js";
@@ -19,6 +19,9 @@ export const dropsCommand = new Command("drops")
     const cfg = loadConfig();
     const invResp = (await gqlRequest(GQL_OPERATIONS.Inventory, auth.accessToken));
     const campsResp = (await gqlRequest(GQL_OPERATIONS.Campaigns, auth.accessToken));
+    if (hasIntegrityCheckFailure(campsResp)) {
+        console.error(INTEGRITY_FAILURE_HINT);
+    }
     const built = buildInventoryFromGqlResponses(invResp, campsResp, { enableBadgesEmotes: cfg.enableBadgesEmotes });
     let entries = [];
     for (const c of built.campaigns) {

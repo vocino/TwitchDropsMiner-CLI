@@ -1,7 +1,7 @@
 import { Command } from "@commander-js/extra-typings";
 import { SessionManager } from "../../auth/sessionManager.js";
 import { GQL_OPERATIONS } from "../../integrations/gqlOperations.js";
-import { gqlRequest } from "../../integrations/gqlClient.js";
+import { gqlRequest, hasIntegrityCheckFailure, INTEGRITY_FAILURE_HINT } from "../../integrations/gqlClient.js";
 import { buildInventoryFromGqlResponses } from "../../domain/inventory.js";
 import { loadConfig, saveConfig } from "../../config/store.js";
 export const gamesCommand = new Command("games")
@@ -59,6 +59,12 @@ export const gamesCommand = new Command("games")
         return;
     }
     if (rows.length === 0) {
+        if (hasIntegrityCheckFailure(campaignsResponse)) {
+            // eslint-disable-next-line no-console
+            console.error(INTEGRITY_FAILURE_HINT);
+            process.exitCode = 1;
+            return;
+        }
         // eslint-disable-next-line no-console
         console.log("No drop campaigns found. Link game accounts at https://www.twitch.tv/drops/campaigns");
         return;

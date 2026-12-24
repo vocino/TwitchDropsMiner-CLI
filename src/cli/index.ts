@@ -30,7 +30,7 @@ program
   .version(version);
 
 program.hook("preAction", (_thisCommand, actionCommand) => {
-  if (actionCommand.name() === "run" && !actionCommand.getOptionValue("noLock")) {
+  if (actionCommand.name() === "run" && actionCommand.getOptionValue("lock") !== false) {
     ensureSingleInstanceLock();
   }
 });

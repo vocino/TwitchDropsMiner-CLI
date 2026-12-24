@@ -48,6 +48,22 @@ const TRANSIENT_GQL_MESSAGES = [
     "service unavailable",
     "context deadline exceeded"
 ];
+// Twitch gates some drops operations (ViewerDropsDashboard, campaign
+// details, claims) behind a client integrity check. A token bound to the
+// web client fails it and the operation returns null data with this error,
+// which otherwise looks exactly like "no campaigns". The browser login flow
+// issues an Android-client token, which is what upstream uses.
+export function hasIntegrityCheckFailure(payload) {
+    if (!payload || typeof payload !== "object") {
+        return false;
+    }
+    const rec = payload;
+    return Boolean(rec.errors?.some((e) => e.extensions?.code === "IntegrityCheckFailed" ||
+        /failed integrity check/i.test(e.message ?? "")));
+}
+export const INTEGRITY_FAILURE_HINT = "Twitch rejected the drops request with a client integrity check. " +
+    "The stored token is likely bound to the web client. Re-login with the " +
+    "browser flow (tdm auth login) to get an Android-client token, then restart.";
 export function isTransientGqlError(payload) {
     const rec = payload;
     return Boolean(rec.errors?.some((e) => TRANSIENT_GQL_MESSAGES.includes((e.message ?? "").toLowerCase())));
