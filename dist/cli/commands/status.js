@@ -81,7 +81,7 @@ export const statusCommand = new Command("status")
         // eslint-disable-next-line no-console
         console.log(`Running=${status.running}, lock=${status.lockHeld}, state=${status.state}, channel=${status.watchedChannel ?? "-"} (id=${status.watchedChannelId ?? "-"}), activeDrop=${status.activeDrop ?? "-"}, updated=${status.updatedAt ?? "-"}${v}`);
         // eslint-disable-next-line no-console
-        console.log(`Parity: MAX_CHANNELS=${MAX_CHANNELS} pool=${MAX_WEBSOCKETS}x${WS_TOPICS_LIMIT} GQL=${gqlOps} ops spade=upstream-aligned`);
+        console.log(`Parity: MAX_CHANNELS=${MAX_CHANNELS} pool=${MAX_WEBSOCKETS}x${WS_TOPICS_LIMIT} GQL=${gqlOps} ops watch=playlist-head`);
         if (historySummary) {
             // eslint-disable-next-line no-console
             console.log(`History: backend=${paths?.backend ?? "?"} totalTicks=${historySummary.totalTicks} from=${historySummary.fromTs ?? "-"} to=${historySummary.toTs ?? "-"}`);

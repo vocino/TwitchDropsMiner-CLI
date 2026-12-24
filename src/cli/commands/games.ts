@@ -14,7 +14,7 @@ export const gamesCommand = new Command("games")
     const token = session.getAccessToken();
     if (!token) {
       // eslint-disable-next-line no-console
-      console.error("Not logged in. Run: tdm auth login --no-open");
+      console.error("Not logged in. Run: tdm auth login");
       process.exitCode = 1;
       return;
     }

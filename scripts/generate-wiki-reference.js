@@ -10,7 +10,7 @@ const PKG_PATH = path.join(ROOT, 'package.json');
 function read(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } }
 
 function getVersion() {
-  try { const pkg = JSON.parse(read(PKG_PATH)); return pkg.version || '0.6.2'; } catch { return '0.6.2'; }
+  try { const pkg = JSON.parse(read(PKG_PATH)); return pkg.version || '0.7.0'; } catch { return '0.7.0'; }
 }
 
 function extractDescriptions(fileContent) {
@@ -98,7 +98,7 @@ md += '```bash\ntdm status\ntdm status --json | jq\ntdm status --verbose\n```\n\
 md += renderBlock('doctor','`tdm doctor`');
 md += '```bash\ntdm doctor\ntdm doctor --json | jq\n```\n\n---\n\n## Auth\n\n';
 md += renderBlock('auth','`tdm auth`');
-md += '```bash\ntdm auth login --no-open\ntdm auth validate\ntdm auth validate --local-only\ntdm auth import --token "auth-token=XXX"\ntdm auth import --token-file /secure/token.txt\ntdm auth import-cookie --cookie "auth-token=..."\ntdm auth import-cookie --cookie-file /path/cookies.txt\ntdm auth export --format env\ntdm auth export --format json --show-secrets\ntdm auth logout\n```\n\nRelated: [[Authentication]]\n\n---\n\n## Config & Games\n\n';
+md += '```bash\ntdm auth login\ntdm auth validate\ntdm auth validate --local-only\ntdm auth import --token "auth-token=XXX"\ntdm auth import --token-file /secure/token.txt\ntdm auth import-cookie --cookie "auth-token=..."\ntdm auth import-cookie --cookie-file /path/cookies.txt\ntdm auth export --format env\ntdm auth export --format json --show-secrets\ntdm auth logout\n```\n\nRelated: [[Authentication]]\n\n---\n\n## Config & Games\n\n';
 md += renderBlock('config','`tdm config`');
 md += '```bash\ntdm config get\ntdm config get priority\ntdm config set priority \'["Overwatch","Marvel Rivals"]\'\ntdm config path\ntdm config validate\n```\n\n';
 md += renderBlock('games','`tdm games`');

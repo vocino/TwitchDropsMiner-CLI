@@ -1,46 +1,100 @@
 import { Command } from "@commander-js/extra-typings";
 import fs from "node:fs";
+import readline from "node:readline/promises";
 import { parseTokenInput } from "../../auth/tokenImport.js";
 import { normalizeCookieHeader } from "../../auth/cookieImport.js";
 import { loadAuthState, saveAuthState } from "../../state/authStore.js";
 import { SessionManager } from "../../auth/sessionManager.js";
 import { validateAuthLocally, validateAuthRemote } from "../../auth/validate.js";
 import { startDeviceAuth, pollDeviceToken } from "../../auth/deviceAuth.js";
+import { buildBrowserLoginUrl, extractAccessToken } from "../../auth/browserLogin.js";
 export const authCommand = new Command("auth").description("Authentication commands");
-const loginCommand = new Command("login")
-    .description("Login using device-code flow (headless-friendly)")
-    .option("--no-open", "Do not attempt to open a browser, print URL and code only", true)
-    .action(async (opts) => {
-    const start = await startDeviceAuth();
-    // eslint-disable-next-line no-console
-    console.log(`verification_uri=${start.verificationUri}`);
-    // eslint-disable-next-line no-console
-    console.log(`user_code=${start.userCode}`);
-    // eslint-disable-next-line no-console
-    console.log(`interval=${start.interval}`);
-    // eslint-disable-next-line no-console
-    console.log(`expires_in=${start.expiresIn}`);
-    if (opts.open) {
-        // Intentionally no local browser launch for server safety.
-    }
-    const accessToken = await pollDeviceToken(start);
-    const prev = loadAuthState() || { updatedAt: new Date().toISOString() };
+async function storeValidatedToken(accessToken) {
+    const validation = await new SessionManager().validateAccessToken(accessToken);
+    const prev = loadAuthState();
     saveAuthState({
-        ...prev,
-        accessToken
+        accessToken,
+        tokenClientId: validation.client_id,
+        cookiesHeader: prev?.cookiesHeader
     });
-    try {
-        const validation = await new SessionManager().validateAccessToken(accessToken);
-        if (validation.client_id) {
-            const cur = loadAuthState();
-            saveAuthState({ accessToken, tokenClientId: validation.client_id, cookiesHeader: cur?.cookiesHeader });
+    return validation.login;
+}
+const loginCommand = new Command("login")
+    .description("Login in your browser and paste the redirect URL back (upstream method since 2026-10-26)")
+    .option("--device", "Legacy device-code flow instead (bring-your-own Twitch app)", false)
+    .option("--no-open", "Accepted for compatibility; login never opens a browser on the server", true)
+    .action(async (opts) => {
+    if (opts.device) {
+        const start = await startDeviceAuth();
+        // eslint-disable-next-line no-console
+        console.log(`verification_uri=${start.verificationUri}`);
+        // eslint-disable-next-line no-console
+        console.log(`user_code=${start.userCode}`);
+        // eslint-disable-next-line no-console
+        console.log(`interval=${start.interval}`);
+        // eslint-disable-next-line no-console
+        console.log(`expires_in=${start.expiresIn}`);
+        const accessToken = await pollDeviceToken(start);
+        try {
+            const login = await storeValidatedToken(accessToken);
+            // eslint-disable-next-line no-console
+            console.log(`Device authentication completed for user ${login}. Token stored.`);
         }
+        catch {
+            const prev = loadAuthState() || { updatedAt: new Date().toISOString() };
+            saveAuthState({ ...prev, accessToken });
+            // eslint-disable-next-line no-console
+            console.log("Device authentication completed and token stored.");
+        }
+        return;
     }
-    catch {
-        // binding resolves on next miner start; login still succeeded
-    }
+    // Browser implicit-grant flow (DevilXD 3f6f0ef): the user logs in on
+    // twitch.tv in any browser and pastes the redirect URL back. The token
+    // never leaves this machine except to Twitch's validate endpoint.
     // eslint-disable-next-line no-console
-    console.log("Device authentication completed and token stored.");
+    console.log("Open this URL in your browser and log in to Twitch:");
+    // eslint-disable-next-line no-console
+    console.log(buildBrowserLoginUrl());
+    // eslint-disable-next-line no-console
+    console.log("After login you land on twitch.tv with #access_token= in the address bar.");
+    // eslint-disable-next-line no-console
+    console.log("Copy the full address and paste it here. It is stored only in ~/.config/tdm/.");
+    const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+    // EOF on stdin (piped or docker without -it) never resolves question();
+    // race it against close so we fail loudly instead of exiting 0.
+    const pasted = await new Promise((resolve) => {
+        let settled = false;
+        const done = (value) => {
+            if (!settled) {
+                settled = true;
+                resolve(value);
+            }
+        };
+        rl.on("close", () => done(""));
+        rl.question("Paste redirect URL (or token): ").then(done, () => done(""));
+    });
+    rl.close();
+    const accessToken = pasted.trim()
+        ? extractAccessToken(pasted) ?? parseTokenInput(pasted).accessToken
+        : "";
+    if (!accessToken) {
+        // eslint-disable-next-line no-console
+        console.error("No token found in that input. Nothing stored.");
+        // eslint-disable-next-line no-console
+        console.error("Non-interactive options: tdm auth login --device, or tdm auth import --token-file <path>.");
+        process.exitCode = 1;
+        return;
+    }
+    try {
+        const login = await storeValidatedToken(accessToken);
+        // eslint-disable-next-line no-console
+        console.log(`Browser authentication completed for user ${login}. Token stored.`);
+    }
+    catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(`Token validation failed, nothing stored: ${err.message}`);
+        process.exitCode = 1;
+    }
 });
 const importTokenCommand = new Command("import")
     .description("Import an existing OAuth token")

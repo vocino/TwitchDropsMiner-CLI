@@ -1,12 +1,18 @@
 export interface ImportedToken {
   accessToken: string;
-  source: "raw" | "auth-token";
+  source: "raw" | "auth-token" | "browser-redirect";
 }
 
 export function parseTokenInput(input: string): ImportedToken {
   const trimmed = input.trim();
   if (!trimmed) {
     throw new Error("Empty token input.");
+  }
+
+  // Full browser-login redirect URL: https://www.twitch.tv/#access_token=...
+  const redirectMatch = trimmed.match(/[#?&]access_token=([A-Za-z0-9_]+)/);
+  if (redirectMatch) {
+    return { accessToken: redirectMatch[1], source: "browser-redirect" };
   }
 
   const eqIndex = trimmed.indexOf("=");

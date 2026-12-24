@@ -93,7 +93,7 @@ function detectCaptcha(body: string, status: number): boolean {
   );
 }
 
-function getProxyDispatcher(proxyUrl?: string): Dispatcher | undefined {
+export function getProxyDispatcher(proxyUrl?: string): Dispatcher | undefined {
   if (!proxyUrl) return undefined;
   try {
     return new ProxyAgent(proxyUrl);

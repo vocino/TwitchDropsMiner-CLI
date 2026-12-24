@@ -3,6 +3,11 @@ export function parseTokenInput(input) {
     if (!trimmed) {
         throw new Error("Empty token input.");
     }
+    // Full browser-login redirect URL: https://www.twitch.tv/#access_token=...
+    const redirectMatch = trimmed.match(/[#?&]access_token=([A-Za-z0-9_]+)/);
+    if (redirectMatch) {
+        return { accessToken: redirectMatch[1], source: "browser-redirect" };
+    }
     const eqIndex = trimmed.indexOf("=");
     if (eqIndex === -1) {
         // raw OAuth token

@@ -2,6 +2,7 @@ import { loadAuthState, saveAuthState } from "../state/authStore.js";
 import { httpJson } from "../integrations/httpClient.js";
 import { TWITCH_ANDROID_CLIENT_ID, TWITCH_OAUTH_VALIDATE_URL } from "../core/constants.js";
 import { parseTokenInput } from "./tokenImport.js";
+import { loadConfig } from "../config/store.js";
 /**
  * Client-Id header API calls must present. Twitch enforces token<->client
  * binding, so this follows the stored binding recorded at login/import (or
@@ -34,6 +35,7 @@ export class SessionManager {
         }
         return httpJson("GET", TWITCH_OAUTH_VALIDATE_URL, undefined, {
             retries: 1,
+            proxy: loadConfig().proxy || undefined,
             headers: {
                 Authorization: `OAuth ${accessToken}`
             }

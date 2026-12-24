@@ -100,7 +100,8 @@ export const doctorCommand = new Command("doctor")
             wsTopicsLimit: WS_TOPICS_LIMIT,
             gqlOps: Object.keys(GQL_OPERATIONS).length,
             preconditionsMet: true,
-            spadeParity: ["game", "game_id", "client_time", "is_live", "minutes_logged"],
+            watchMethod: "playlist-head",
+            watchIntervalMs: 20_000,
             pool: `${MAX_WEBSOCKETS}x${WS_TOPICS_LIMIT} sharded`
         }
     };

@@ -9,7 +9,7 @@ export interface Channel {
   gameId?: string;
   dropsEnabled?: boolean;
   aclBased?: boolean;
-  /** Stream/broadcast ID for spade minute-watched payload (from directory or GetStream). */
+  /** Stream/broadcast ID (from directory); keys the playlist URL cache. */
   streamId?: string;
 }
 

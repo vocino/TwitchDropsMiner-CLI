@@ -159,7 +159,7 @@ class MetricsRegistry {
         for (const [ch, mins] of this.minutesPerChannel.entries()) {
             lines.push(`twitch_drops_minutes_total_per_channel{channel="${esc(ch)}"} ${mins}`);
         }
-        addHeader("twitch_drops_watch_ticks_total", "Watch tick successes (spade POST)", "counter");
+        addHeader("twitch_drops_watch_ticks_total", "Watch tick successes (playlist HEAD)", "counter");
         if (this.watchTicksTotal.size === 0) {
             lines.push(`twitch_drops_watch_ticks_total{channel="",channel_id="",game=""} 0`);
         }

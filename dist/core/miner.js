@@ -7,7 +7,7 @@ import { GQL_OPERATIONS } from "../integrations/gqlOperations.js";
 import { gqlRequest } from "../integrations/gqlClient.js";
 import { canWatchChannel, sortChannelCandidates, shouldSwitchChannel, resolveWatchedChannel } from "../domain/channel.js";
 import { fetchChannelsForWantedGames } from "./channelService.js";
-import { sendChannelWatch } from "../integrations/twitchSpade.js";
+import { sendChannelWatch } from "../integrations/twitchPlaylist.js";
 import { saveSessionState } from "../state/sessionState.js";
 import { logger } from "./runtime.js";
 import { buildInventoryFromGqlResponses } from "../domain/inventory.js";
@@ -32,7 +32,8 @@ export class Miner {
     userId = null;
     userLogin = null;
     lastInventoryFetchMs = 0;
-    spadeUrlCache = new Map();
+    streamUrlCache = new Map();
+    watchTickCount = 0;
     pubsub = null;
     dryRun = false;
     signalHandlersAttached = false;
@@ -49,7 +50,7 @@ export class Miner {
         const session = new SessionManager();
         const token = session.getAccessToken();
         if (!token) {
-            throw new Error("Missing auth token. Run `tdm auth login --no-open` first.");
+            throw new Error("Missing auth token. Run `tdm auth login` first.");
         }
         const validation = await session.validateAccessToken(token);
         this.userId = validation.user_id;
@@ -91,19 +92,23 @@ export class Miner {
                 logger.info(`[dry-run] Would send watch for channel ${this.watchingChannel.login} (id=${this.watchingChannel.id})`);
             }
             else {
-                const ok = await sendChannelWatch(this.watchingChannel, this.userId, token, {
-                    spadeUrlCache: this.spadeUrlCache
+                const ok = await sendChannelWatch(this.watchingChannel, token, {
+                    streamUrlCache: this.streamUrlCache
                 });
                 if (ok) {
                     logger.info(`Watch tick sent for channel ${this.watchingChannel.login}`);
                     metricsRegistry.incWatchTick(this.watchingChannel.id, this.watchingChannel.login, this.watchingChannel.gameName ?? "unknown", 1);
-                    // History: record minute tick — always 1 minute delta, not cumulative
-                    recordTick({
-                        channelId: this.watchingChannel.id,
-                        channelLogin: this.watchingChannel.login,
-                        game: this.watchingChannel.gameName ?? "unknown",
-                        minutesTotal: 1
-                    });
+                    // History stores whole minutes; watch ticks are 20s, so record
+                    // one minute per three successful ticks instead of per tick.
+                    this.watchTickCount += 1;
+                    if (this.watchTickCount % 3 === 0) {
+                        recordTick({
+                            channelId: this.watchingChannel.id,
+                            channelLogin: this.watchingChannel.login,
+                            game: this.watchingChannel.gameName ?? "unknown",
+                            minutesTotal: 1
+                        });
+                    }
                     void dispatchHook("watch_tick", {
                         game: this.watchingChannel.gameName ?? "unknown",
                         channelLogin: this.watchingChannel.login,

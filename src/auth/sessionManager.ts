@@ -3,6 +3,7 @@ import type { AuthState } from "../state/authStore.js";
 import { httpJson } from "../integrations/httpClient.js";
 import { TWITCH_ANDROID_CLIENT_ID, TWITCH_OAUTH_VALIDATE_URL } from "../core/constants.js";
 import { parseTokenInput } from "./tokenImport.js";
+import { loadConfig } from "../config/store.js";
 
 /**
  * Client-Id header API calls must present. Twitch enforces token<->client
@@ -46,6 +47,7 @@ export class SessionManager {
     }
     return httpJson<ValidateResponse>("GET", TWITCH_OAUTH_VALIDATE_URL, undefined, {
       retries: 1,
+      proxy: loadConfig().proxy || undefined,
       headers: {
         Authorization: `OAuth ${accessToken}`
       }

@@ -68,7 +68,7 @@ function detectCaptcha(body, status) {
         lower.includes("please complete a captcha") ||
         /error_code.*50(23|27)/.test(lower));
 }
-function getProxyDispatcher(proxyUrl) {
+export function getProxyDispatcher(proxyUrl) {
     if (!proxyUrl)
         return undefined;
     try {

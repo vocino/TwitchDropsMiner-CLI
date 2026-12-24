@@ -13,8 +13,12 @@ export class WatchLoop {
       if (!this.running) {
         return;
       }
+      const startedAt = Date.now();
       await onTick();
-      this.timer = setTimeout(tick, WATCH_INTERVAL_MS);
+      // Start-to-start cadence: a slow tick (playlist fetch + chunk HEADs)
+      // eats into the interval instead of pushing the next tick out.
+      const elapsed = Date.now() - startedAt;
+      this.timer = setTimeout(tick, Math.max(0, WATCH_INTERVAL_MS - elapsed));
     };
     void tick();
   }

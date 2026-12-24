@@ -7,7 +7,8 @@ import "./unit/dropsDomain.test.js";
 import "./unit/gqlClient.test.js";
 import "./unit/httpClient.test.js";
 import "./unit/twitchPubSub.test.js";
-import "./unit/twitchSpade.test.js";
+import "./unit/twitchPlaylist.test.js";
+import "./unit/browserLogin.test.js";
 import "./integration/configStore.test.js";
 import "./parity/stateMachineFlow.test.js";
 
