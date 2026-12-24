@@ -16,7 +16,11 @@ import { saveSessionState } from "../state/sessionState.js";
 import { logger } from "./runtime.js";
 import { buildInventoryFromGqlResponses, DropsCampaign, TimedDrop } from "../domain/inventory.js";
 import type { Json } from "../domain/inventory.js";
-import { fetchCampaignDetails, selectPriorityCampaignIds } from "./campaignDetails.js";
+import {
+  fetchAvailableDropsDetails,
+  fetchCampaignDetails,
+  selectPriorityCampaignIds
+} from "./campaignDetails.js";
 import { loadConfig } from "../config/store.js";
 import { TwitchPubSub } from "../integrations/twitchPubSub.js";
 import { MAX_CHANNELS } from "./constants.js";
@@ -516,6 +520,43 @@ export class Miner {
           campaignIds: detailIds,
           concurrency: cfg.channelFetchConcurrency
         });
+        // DropCampaignDetails returns null for Android-client tokens, so
+        // fall back to AvailableDrops on live channels of the priority
+        // games that have campaigns in the dashboard list.
+        const missing = detailIds.filter((id) => !campaignDetails?.[id]);
+        if (missing.length > 0) {
+          const root = (campaignsResponse.data as Json | undefined)?.currentUser as
+            | Json
+            | undefined;
+          const list = (root?.dropCampaigns as Json[] | undefined) ?? [];
+          const games = [
+            ...new Set(
+              list
+                .filter((c) => missing.includes(String(c.id)))
+                .map((c) => {
+                  const game = (c.game as Json | undefined) ?? {};
+                  return String(game.name ?? game.displayName ?? "");
+                })
+                .filter(Boolean)
+            )
+          ];
+          const channels = await fetchChannelsForWantedGames(token, {
+            wantedGames: games,
+            campaigns: this.campaigns,
+            maxChannels: 60
+          });
+          const channelIds = channels
+            .filter((ch) => ch.dropsEnabled)
+            .slice(0, 16)
+            .map((ch) => ch.id);
+          const available = await fetchAvailableDropsDetails({
+            token,
+            channelIds,
+            campaignIds: missing,
+            concurrency: cfg.channelFetchConcurrency
+          });
+          campaignDetails = { ...campaignDetails, ...available };
+        }
         logger.info(
           { requested: detailIds.length, populated: Object.keys(campaignDetails).length },
           "Backfilled campaign details for priority games"

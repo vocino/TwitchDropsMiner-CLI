@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectPriorityCampaignIds } from "../../core/campaignDetails.js";
+import {
+  extractAvailableDropCampaigns,
+  selectPriorityCampaignIds
+} from "../../core/campaignDetails.js";
 import { buildInventoryFromGqlResponses } from "../../domain/inventory.js";
 
 function campaignsResponse(campaigns: unknown[]) {
@@ -170,4 +173,75 @@ test("campaigns already in inventory are not overwritten by details merge", () =
   // Inventory progress wins — the details merge must not clobber it with an empty list
   assert.equal(built.campaigns[0].drops.length, 1);
   assert.equal(built.campaigns[0].drops[0].id, "realDrop");
+});
+
+test("extractAvailableDropCampaigns keeps campaigns with drops, drops the rest", () => {
+  const res = {
+    data: {
+      channel: {
+        id: "59624901",
+        viewerDropCampaigns: [
+          { id: "c1", timeBasedDrops: [{ id: "d1" }] },
+          { id: "c2", timeBasedDrops: [] },
+          { timeBasedDrops: [{ id: "d2" }] }
+        ]
+      }
+    }
+  };
+  assert.deepEqual(
+    extractAvailableDropCampaigns(res).map((c) => c.id),
+    ["c1"]
+  );
+  assert.deepEqual(extractAvailableDropCampaigns({ data: { channel: null } }), []);
+  assert.deepEqual(extractAvailableDropCampaigns(null), []);
+});
+
+test("AvailableDrops-shaped details merge over dashboard record and become earnable", () => {
+  const now = Date.now();
+  const start = new Date(now - 3600_000).toISOString();
+  const end = new Date(now + 3600_000).toISOString();
+  const res = campaignsResponse([
+    {
+      id: "c1",
+      name: "Cuddly Seafoam Grrgle",
+      status: "ACTIVE",
+      game: { displayName: "World of Warcraft", id: "18122" },
+      self: { isAccountConnected: true },
+      startAt: start,
+      endAt: end
+    }
+  ]);
+  // AvailableDrops records carry no status/self/startAt; the dashboard
+  // record underneath must supply them after the merge.
+  const details = {
+    c1: {
+      id: "c1",
+      name: "Cuddly Seafoam Grrgle",
+      game: { name: "World of Warcraft", id: "18122" },
+      endAt: end,
+      timeBasedDrops: [
+        {
+          id: "drop1",
+          name: "Cuddly Seafoam Grrgle",
+          startAt: start,
+          endAt: end,
+          requiredMinutesWatched: 240,
+          requiredSubs: 0,
+          benefitEdges: [
+            { benefit: { id: "b1", name: "Grrgle", distributionType: "DIRECT_ENTITLEMENT" } }
+          ]
+        }
+      ]
+    }
+  };
+  const built = buildInventoryFromGqlResponses(emptyInventory, res, {
+    enableBadgesEmotes: false,
+    campaignDetails: details as Record<string, Record<string, unknown>>
+  });
+  assert.equal(built.campaigns.length, 1);
+  const campaign = built.campaigns[0];
+  assert.equal(campaign.drops.length, 1);
+  assert.equal(campaign.eligible, true);
+  assert.equal(campaign.active, true);
+  assert.equal(campaign.canEarnWithin(new Date(now + 3600_000)), true);
 });

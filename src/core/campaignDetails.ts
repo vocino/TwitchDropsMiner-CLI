@@ -104,3 +104,67 @@ export async function fetchCampaignDetails(
 
   return details;
 }
+
+/**
+ * `DropCampaignDetails` returns `user: null` for Android-client tokens
+ * (verified live Dec 2026), so the details backfill above populates nothing.
+ * `DropsHighlightService_AvailableDrops` still works: given a live channel
+ * it returns that channel's viewer drop campaigns with full
+ * `timeBasedDrops`. Extract those campaign records from a response.
+ */
+export function extractAvailableDropCampaigns(response: unknown): Json[] {
+  const data = (response as Json | undefined)?.data as Json | undefined;
+  const channel = data?.channel as Json | undefined;
+  const list = channel?.viewerDropCampaigns as Json[] | undefined;
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list.filter((c) => {
+    const drops = c.timeBasedDrops as Json[] | undefined;
+    return Boolean(c.id) && Array.isArray(drops) && drops.length > 0;
+  });
+}
+
+export interface AvailableDropsRequest {
+  token: string;
+  channelIds: readonly string[];
+  campaignIds: readonly string[];
+  concurrency?: number;
+}
+
+/**
+ * Query AvailableDrops on each channel until every wanted campaign has a
+ * details record. Channels are tried in order; a channel whose campaigns do
+ * not include a wanted id simply contributes nothing.
+ */
+export async function fetchAvailableDropsDetails(
+  req: AvailableDropsRequest
+): Promise<Record<string, Json>> {
+  const wanted = new Set(req.campaignIds);
+  const details: Record<string, Json> = {};
+  if (wanted.size === 0 || req.channelIds.length === 0) {
+    return details;
+  }
+  await mapWithConcurrency(req.channelIds, req.concurrency ?? 4, async (channelId) => {
+    if (Object.keys(details).length >= wanted.size) {
+      return;
+    }
+    try {
+      const res = await gqlRequest<Json>(GQL_OPERATIONS.AvailableDrops, req.token, {
+        channelID: channelId
+      });
+      for (const campaign of extractAvailableDropCampaigns(res)) {
+        const id = String(campaign.id);
+        if (wanted.has(id) && !details[id]) {
+          details[id] = campaign;
+        }
+      }
+    } catch (err) {
+      logger.warn(
+        { channelId, err: (err as Error).message },
+        "AvailableDrops fetch failed; campaign keeps zero drops this cycle"
+      );
+    }
+  });
+  return details;
+}

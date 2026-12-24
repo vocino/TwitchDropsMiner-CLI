@@ -10,7 +10,7 @@ const PKG_PATH = path.join(ROOT, 'package.json');
 function read(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } }
 
 function getVersion() {
-  try { const pkg = JSON.parse(read(PKG_PATH)); return pkg.version || '0.7.2'; } catch { return '0.7.2'; }
+  try { const pkg = JSON.parse(read(PKG_PATH)); return pkg.version || '0.7.3'; } catch { return '0.7.3'; }
 }
 
 function extractDescriptions(fileContent) {
