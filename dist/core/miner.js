@@ -38,7 +38,13 @@ export class Miner {
     dryRun = false;
     signalHandlersAttached = false;
     onShutdownSignal = () => {
-        void this.shutdown();
+        // shutdown() stops the loops, but the metrics server and other handles
+        // keep the event loop alive, so exit explicitly. Force it after 10s in
+        // case a stop step hangs; systemd otherwise waits out its stop timeout
+        // and SIGKILLs, leaving a stale lock behind.
+        const force = setTimeout(() => process.exit(0), 10_000);
+        force.unref();
+        void this.shutdown().finally(() => process.exit(0));
     };
     async run(options) {
         if (this.running) {
